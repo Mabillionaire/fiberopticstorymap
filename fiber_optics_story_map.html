@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fiber Optics Story Map</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap');
+:root{
+  --bg:#02091a;--land:#0d1e34;--land-hi:#162e4a;--bnd:rgba(30,80,140,0.4);
+  --fiber:#00d4ff;--fglow:rgba(0,212,255,0.35);--ffaint:rgba(0,212,255,0.08);
+  --gold:#f5c842;--gdim:rgba(245,200,66,0.18);
+  --wh:#e8edf5;--mu:#5a6b88;
+  --card:rgba(4,14,32,0.95);--bdr:rgba(0,212,255,0.18);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--wh);display:flex;flex-direction:column;}
+
+/* ── TOPBAR ── */
+#topbar{flex-shrink:0;display:flex;align-items:center;gap:20px;padding:14px 22px 10px;
+  background:linear-gradient(to bottom,rgba(2,9,26,1),transparent);position:relative;z-index:30;}
+.eyebrow{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:var(--fiber);opacity:.75;margin-bottom:3px;}
+#topbar h1{font-family:'Playfair Display',serif;font-size:clamp(15px,2vw,21px);font-weight:700;white-space:nowrap;}
+#topbar h1 em{color:var(--fiber);font-style:italic;}
+.hstats{margin-left:auto;display:flex;gap:16px;flex-shrink:0;}
+.hs{text-align:right;}
+.hs-n{font-family:'DM Mono',monospace;font-size:16px;color:var(--fiber);line-height:1;}
+.hs-l{font-size:9px;color:var(--mu);text-transform:uppercase;letter-spacing:.1em;}
+
+/* ── MAP ── */
+#mapwrap{flex:1;position:relative;overflow:hidden;margin-top:-28px;cursor:grab;}
+#mapwrap:active{cursor:grabbing;}
+#map{width:100%;height:100%;display:block;}
+.sphere{fill:url(#grad-ocean);}
+.graticule{fill:none;stroke:rgba(0,160,255,0.04);stroke-width:.5;}
+.country{fill:var(--land);stroke:var(--bnd);stroke-width:.35;}
+.country.hi{fill:var(--land-hi);}
+
+/* ── ZOOM CONTROLS ── */
+#zctrl{position:absolute;top:50px;left:18px;z-index:28;display:flex;flex-direction:column;gap:4px;}
+.zbtn{width:28px;height:28px;border-radius:6px;background:var(--card);border:1px solid var(--bdr);
+  color:var(--fiber);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:background .2s,color .2s;backdrop-filter:blur(10px);line-height:1;}
+.zbtn:hover{background:rgba(0,212,255,.12);color:var(--wh);}
+.zbtn.reset{font-size:11px;font-family:'DM Mono',monospace;letter-spacing:.05em;}
+
+/* ── LOCATION CRUMB ── */
+#loccrumb{position:absolute;top:50px;left:56px;z-index:28;
+  display:flex;align-items:center;gap:7px;
+  font-family:'DM Mono',monospace;font-size:10px;color:var(--fiber);
+  background:var(--card);border:1px solid var(--bdr);border-radius:20px;
+  padding:5px 12px;backdrop-filter:blur(10px);
+  opacity:0;transition:opacity .4s;pointer-events:none;
+  white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis;}
+#loccrumb.show{opacity:1;}
+#loccrumb .lc-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+
+/* ── LEGEND ── */
+#legend{position:absolute;bottom:132px;left:18px;z-index:25;display:flex;flex-direction:column;gap:5px;pointer-events:none;}
+.leg{display:flex;align-items:center;gap:7px;font-family:'DM Mono',monospace;font-size:9px;color:var(--mu);text-transform:uppercase;letter-spacing:.1em;}
+.leg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.leg-line{width:22px;height:2px;border-radius:1px;flex-shrink:0;}
+
+/* ── PANEL ── */
+#info{position:absolute;top:50%;right:16px;transform:translateY(-50%) translateX(20px);z-index:30;
+  width:288px;background:var(--card);border:1px solid var(--bdr);border-radius:14px;
+  overflow:hidden;backdrop-filter:blur(18px);
+  opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;
+  max-height:calc(100vh - 180px);display:flex;flex-direction:column;}
+#info.open{opacity:1;transform:translateY(-50%) translateX(0);pointer-events:auto;}
+
+/* Banner photo */
+.ipbanner{
+  position:relative;flex-shrink:0;
+  width:100%;height:148px;overflow:hidden;background:#060f22;}
+.ipbanner img{
+  width:100%;height:100%;object-fit:cover;object-position:center 20%;
+  display:block;transition:transform .4s ease;}
+#info.open .ipbanner img{transform:scale(1.04);}
+/* Gradient over banner so text is legible */
+.ipbanner::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(to bottom,
+    rgba(2,9,26,0) 0%,
+    rgba(2,9,26,0.1) 40%,
+    rgba(2,9,26,0.72) 75%,
+    rgba(2,9,26,0.96) 100%);}
+/* Monogram fallback (no photo) */
+.ipbanner-mono{
+  width:100%;height:100%;display:none;align-items:center;justify-content:center;
+  font-family:'Playfair Display',serif;font-size:52px;font-weight:700;
+  background:radial-gradient(ellipse at 50% 60%,rgba(0,212,255,0.08) 0%,transparent 70%);}
+/* Name + year overlaid on bottom of banner */
+.ipbanner-text{
+  position:absolute;bottom:0;left:0;right:0;padding:10px 14px 12px;z-index:1;}
+.iyr{font-family:'DM Mono',monospace;font-size:9px;color:var(--fiber);letter-spacing:.22em;
+  text-transform:uppercase;margin-bottom:4px;}
+.iname{font-family:'Playfair Display',serif;font-size:17px;font-weight:700;
+  line-height:1.15;color:var(--wh);text-shadow:0 1px 8px rgba(0,0,0,.7);}
+
+/* Close button */
+#iclose{position:absolute;top:9px;right:9px;z-index:10;width:24px;height:24px;border-radius:50%;
+  background:rgba(2,9,26,.6);border:1px solid rgba(255,255,255,.15);color:var(--mu);cursor:pointer;
+  font-size:11px;display:flex;align-items:center;justify-content:center;
+  transition:background .2s,color .2s;backdrop-filter:blur(6px);}
+#iclose:hover{background:rgba(2,9,26,.9);color:var(--wh);}
+
+/* Scrollable body */
+.ipbody{padding:13px 15px 15px;overflow-y:auto;flex:1;
+  scrollbar-width:thin;scrollbar-color:var(--bdr) transparent;}
+.ipbody::-webkit-scrollbar{width:3px;}
+.ipbody::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:2px;}
+
+.ijourney{display:flex;align-items:center;gap:5px;font-size:11px;margin-bottom:10px;
+  flex-wrap:wrap;color:var(--mu);}
+.ijourney strong{color:var(--wh);font-weight:500;}
+.ijourney .arr{color:var(--fiber);}
+hr.idiv{border:none;border-top:1px solid var(--bdr);margin:10px 0;}
+.ims{font-size:12px;line-height:1.58;margin-bottom:8px;color:var(--wh);}
+.ictx{font-size:11px;color:var(--mu);line-height:1.58;font-weight:300;}
+.badge{display:inline-flex;align-items:center;gap:4px;background:var(--gdim);
+  border:1px solid rgba(245,200,66,.3);border-radius:20px;padding:3px 10px;
+  font-size:9px;font-family:'DM Mono',monospace;color:var(--gold);letter-spacing:.1em;margin-top:9px;}
+/* fly-to button */
+#ifly{margin-top:12px;display:flex;align-items:center;gap:6px;
+  font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.1em;
+  color:var(--fiber);background:var(--ffaint);border:1px solid var(--bdr);
+  border-radius:20px;padding:6px 14px;cursor:pointer;transition:background .2s;width:fit-content;}
+#ifly:hover{background:rgba(0,212,255,.16);}
+
+/* ── TIMELINE ── */
+#timeline{flex-shrink:0;position:relative;z-index:25;height:124px;padding:0 22px 14px;
+  background:linear-gradient(to top,rgba(2,9,26,.98) 75%,transparent);
+  display:flex;flex-direction:column;justify-content:flex-end;}
+.tltop{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+#yrdisp{font-family:'DM Mono',monospace;font-size:22px;color:var(--fiber);min-width:50px;line-height:1;}
+.tlhint{font-size:10px;color:var(--mu);text-transform:uppercase;letter-spacing:.1em;}
+#playbtn{margin-left:auto;width:30px;height:30px;border-radius:50%;background:var(--fglow);
+  border:1px solid var(--fiber);color:var(--fiber);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;transition:background .2s;}
+#playbtn:hover{background:rgba(0,212,255,.3);}
+.tltrack{position:relative;height:72px;}
+.tlrail{position:absolute;top:46px;left:0;right:0;height:2px;background:rgba(0,212,255,.12);border-radius:1px;}
+.tlfill{height:100%;background:linear-gradient(90deg,var(--fiber),rgba(0,212,255,.3));border-radius:1px;box-shadow:0 0 8px var(--fiber);width:0%;transition:width .15s;}
+.tlscrub{position:absolute;top:42px;left:0;right:0;height:10px;opacity:0;cursor:pointer;z-index:5;-webkit-appearance:none;}
+.ev{position:absolute;top:28px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;cursor:pointer;z-index:4;}
+.evphoto{width:30px;height:30px;border-radius:50%;overflow:hidden;border:1.5px solid;background:#0a1828;
+  margin-bottom:3px;opacity:0;transition:opacity .4s,transform .3s;transform:scale(.7) translateY(4px);}
+.evphoto img{width:100%;height:100%;object-fit:cover;object-position:center top;}
+.evmono{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-family:'Playfair Display',serif;font-size:10px;}
+.ev.on .evphoto,.ev.past .evphoto{opacity:1;transform:scale(1) translateY(0);}
+.evdot{width:9px;height:9px;border-radius:50%;border:2px solid;background:transparent;transition:all .25s;margin-bottom:3px;}
+.ev.on .evdot,.ev.past .evdot{background:currentColor;box-shadow:0 0 6px currentColor;}
+.ev.on .evdot{transform:scale(1.4);}
+.evyr{font-family:'DM Mono',monospace;font-size:8.5px;color:var(--mu);white-space:nowrap;transition:color .25s;}
+.ev.on .evyr,.ev.past .evyr{color:rgba(232,237,245,.55);}
+.ev.on .evyr{color:var(--wh);}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div>
+    <div class="eyebrow">Slide 9 · Global Innovation Story</div>
+    <h1>Bending <em>Light</em>, Connecting Worlds</h1>
+  </div>
+  <div class="hstats">
+    <div class="hs"><div class="hs-n">6</div><div class="hs-l">Nations</div></div>
+    <div class="hs"><div class="hs-n">9</div><div class="hs-l">Innovators</div></div>
+    <div class="hs"><div class="hs-n">170yr</div><div class="hs-l">Journey</div></div>
+  </div>
+</div>
+
+<div id="mapwrap">
+  <svg id="map"></svg>
+
+  <!-- Zoom controls -->
+  <div id="zctrl">
+    <button class="zbtn" id="zin"  title="Zoom in">+</button>
+    <button class="zbtn" id="zout" title="Zoom out">−</button>
+    <button class="zbtn reset" id="zreset" title="Reset view">⊙</button>
+  </div>
+  <!-- Location breadcrumb -->
+  <div id="loccrumb"><div class="lc-dot" id="lcdot"></div><span id="lctxt"></span></div>
+
+  <!-- Legend -->
+  <div id="legend">
+    <div class="leg"><div class="leg-dot" style="background:transparent;border:1.5px solid #00d4ff"></div><span>Birthplace</span></div>
+    <div class="leg"><div class="leg-dot" style="background:#00d4ff;box-shadow:0 0 5px #00d4ff"></div><span>Work location</span></div>
+    <div class="leg"><div class="leg-line" style="background:linear-gradient(90deg,rgba(0,212,255,.25),#00d4ff)"></div><span>Journey arc</span></div>
+    <div class="leg" style="margin-top:4px">
+      <svg width="14" height="14" viewBox="0 0 14 14" style="flex-shrink:0"><circle cx="7" cy="7" r="5" fill="none" stroke="#5a6b88" stroke-width="1"/><line x1="7" y1="2" x2="7" y2="12" stroke="#5a6b88" stroke-width="1"/><line x1="2" y1="7" x2="12" y2="7" stroke="#5a6b88" stroke-width="1"/></svg>
+      <span>Scroll / pinch to zoom</span>
+    </div>
+    <div class="leg">
+      <svg width="14" height="14" viewBox="0 0 14 14" style="flex-shrink:0"><path d="M4 7 L7 4 L10 7" fill="none" stroke="#5a6b88" stroke-width="1.2"/><path d="M4 7 L7 10 L10 7" fill="none" stroke="#5a6b88" stroke-width="1.2"/></svg>
+      <span>Drag to pan</span>
+    </div>
+  </div>
+</div>
+
+<!-- Info panel -->
+<div id="info">
+  <button id="iclose">✕</button>
+
+  <!-- Banner photo header -->
+  <div class="ipbanner" id="ipbanner">
+    <img id="iimg" src="" alt="" referrerpolicy="no-referrer"/>
+    <div class="ipbanner-mono" id="imono"></div>
+    <!-- colour accent bar along top edge -->
+    <div id="iaccent" style="position:absolute;top:0;left:0;right:0;height:3px;z-index:2;"></div>
+    <div class="ipbanner-text">
+      <div class="iyr"   id="iyr"></div>
+      <div class="iname" id="iname"></div>
+    </div>
+  </div>
+
+  <!-- Scrollable body -->
+  <div class="ipbody">
+    <div class="ijourney">
+      <strong id="ifrom"></strong>
+      <span class="arr">→</span>
+      <strong id="ito"></strong>
+    </div>
+    <hr class="idiv"/>
+    <div class="ims"   id="ims"></div>
+    <div class="ictx"  id="ictx"></div>
+    <div class="badge" id="ibadge" style="display:none">🏅 Nobel Prize · Physics 2009</div>
+    <button id="ifly">⊙ Fly to location</button>
+  </div>
+</div>
+
+<!-- Timeline -->
+<div id="timeline">
+  <div class="tltop">
+    <div id="yrdisp">1850</div>
+    <div class="tlhint">Click event · Drag scrubber · Press play</div>
+    <button id="playbtn">▶</button>
+  </div>
+  <div class="tltrack">
+    <div class="tlrail"><div class="tlfill" id="tlfill"></div></div>
+    <div id="tlevents"></div>
+    <input type="range" class="tlscrub" id="scrub" min="1850" max="1995" value="1850" step="1"/>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+/* ═══════════════════════════════════════════
+   DATA
+═══════════════════════════════════════════ */
+const PEOPLE = [
+  { id:'tyndall', name:'John Tyndall', year:1854,
+    from:'Carlow, Ireland', fromLL:[-6.9,52.7],
+    to:'London, England',   toLL:[-0.13,51.52],
+    flag:'🇮🇪', role:'Physicist · Royal Institution, London',
+    ms:'Demonstrated total internal reflection — light guided through a curved stream of water at the Royal Institution. The foundational physics of every optical fiber.',
+    ctx:'Born during the Great Famine to a dismissed constabulary sergeant. Left Ireland to study in Germany under Bunsen, then succeeded Faraday at the Royal Institution — yet was never offered a knighthood.',
+    color:'#00d4ff', zoomLevel:4,
+    photo:'https://brocku.ca/brock-news/wp-content/uploads/2015/06/john_tyndall_ca_1885.jpg?x56978',
+    mono:'JT', nobel:false },
+
+  { id:'kapany', name:'Narinder Singh Kapany', year:1954,
+    from:'Moga, Punjab, India',       fromLL:[75.2,30.8],
+    to:'Imperial College, London',    toLL:[-0.17,51.49],
+    flag:'🇮🇳', role:'Physicist · Imperial College London → UC Santa Cruz',
+    ms:'Transmitted the first image through a flexible fiber bundle (1954). Coined the term "fiber optics" in Scientific American (1960). Authored 30% of all fiber optics papers worldwide by 1965.',
+    ctx:'Graduated from Agra University just one year after Indian independence. Fortune named him an "Unsung Hero" of the 20th century in 1999. His Nobel omission in 2009 sparked global debate.',
+    color:'#ff9f43', zoomLevel:3,
+    photo:'https://www.sikhnet.com/files/styles/social-sharing-whatsapp/public/news/image/main/Kapany%201.jpg?itok=0rdgQ5nP',
+    mono:'NK', nobel:false },
+
+  { id:'kao', name:'Charles Kao', year:1966,
+    from:'Shanghai, China',   fromLL:[121.5,31.2],
+    to:'STL Harlow, England', toLL:[0.09,51.78],
+    flag:'🇨🇳', role:'Electrical Engineer · STL Harlow → CUHK Hong Kong',
+    ms:'Published the landmark 1966 paper proving glass impurities — not glass itself — caused signal loss. Showed silica fiber below 20 dB/km was achievable. Nobel Prize in Physics, 2009.',
+    ctx:"Fled Communist China at 14. Chose not to patent his discoveries, believing science belongs to everyone. His wife delivered his Nobel Lecture as he battled Alzheimer's.",
+    color:'#54a0ff', zoomLevel:4,
+    photo:'https://img.i-scmp.com/cdn-cgi/image/fit=contain,width=1024,format=auto/sites/default/files/d8/images/canvas/2021/11/04/e0862b1d-574c-4cd6-bddc-85609e761749_5925a5bb.jpg',
+    mono:'CK', nobel:true },
+
+  { id:'corning', name:'Maurer, Keck & Schultz', year:1970,
+    from:'Various, USA',           fromLL:[-87.6,41.8],
+    to:'Corning Glass Works, NY',  toLL:[-77.06,42.14],
+    flag:'🇺🇸', role:'Glass Researchers · Corning Glass Works, New York',
+    ms:'First fiber below 20 dB/km on August 7 1970 — Keck\'s notebook: "Eureka. Whoopee!" By 1972 achieved 4 dB/km with germanium doping. National Medal of Technology 2000.',
+    ctx:"A contrarian bet on ultra-pure fused silica rejected by every competitor. When success came the team re-measured three times before they believed it.",
+    color:'#a29bfe', zoomLevel:5,
+    photo:'https://nationalmedals.org/wp-content/uploads/2020/07/Robert-D-Maurer.jpg', mono:'MKS', nobel:false },
+
+  { id:'jackson', name:'Dr. Shirley Ann Jackson', year:1973,
+    from:'Washington D.C., USA', fromLL:[-77.0,38.9],
+    to:'MIT, Cambridge MA',      toLL:[-71.1,42.36],
+    flag:'🇺🇸', role:'Theoretical Physicist · MIT → AT&T Bell Labs',
+    ms:'First African American woman to earn a MIT doctorate (1973). Conducted condensed matter physics research at Bell Labs — 100+ papers within the knowledge ecosystem advancing global telecoms.',
+    ctx:'Classmates refused to sit with her at MIT. She stayed specifically to encourage other Black students, co-founding MIT\'s Black Student Union and increasing Black enrollment tenfold in one year.',
+    color:'#ee5a24', zoomLevel:5,
+    photo:'https://www.blackhistory.mit.edu/sites/default/files/styles/original/public/media/image/Shirley%20A.%20Jackson%20at%20blackboard_1973.jpg',
+    mono:'SJ', nobel:false },
+
+  { id:'nagel', name:'Dr. Suzanne R. Nagel', year:1978,
+    from:'Bell Labs, NJ, USA',      fromLL:[-74.4,40.68],
+    to:'Bell Labs, Murray Hill NJ', toLL:[-74.4,40.68],
+    flag:'🇺🇸', role:'Ceramic Engineer · AT&T Bell Labs',
+    ms:"Perfected MCVD glass manufacturing; reduced water contamination to one molecule per billion by 1986. Enabled TAT-8 (1988): the first transatlantic fiber optic cable. First woman named a Bell Labs Fellow.",
+    ctx:'"Science is still kind of \'clubby,\' and women have not been members of the club." The OFC conference established a professional lounge in her honor in 2018.',
+    color:'#fd79a8', zoomLevel:5,
+    photo:'https://ieeephotonics.org/wp-content/uploads/2025/04/image-5.png', mono:'SN', nobel:false },
+
+  { id:'mensah', name:'Dr. Thomas Mensah', year:1983,
+    from:'Kumasi, Ghana',          fromLL:[-1.62,6.69],
+    to:'Corning Glass Works, NY',  toLL:[-77.10,42.17],
+    flag:'🇬🇭', role:'Chemical Engineer · Corning Glass Works → AT&T Bell Labs',
+    ms:'Raised fiber production speed from 2 m/s to 20+ m/s by eliminating bubble formation during coating — making fiber optics cost-competitive with copper and enabling mass global deployment.',
+    ctx:'One of very few Black African engineers in senior American R&D in the 1980s. First African elected to the National Academy of Inventors. Founded the "Silicon Valley of Ghana" initiative.',
+    color:'#00b894', zoomLevel:5,
+    photo:'https://samepassage.org/wp-content/uploads/2020/08/Dr_Thomas_Mensah.jpg', mono:'TM', nobel:false }
+];
+
+/* ═══════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════ */
+const YMIN=1850, YMAX=1995;
+let curY=YMIN, playing=false, playTimer=null;
+let worldData=null, proj=null, pathFn=null;
+let W=0, H=0;
+const born = new Set();
+
+// zoom state
+let currentTransform = d3.zoomIdentity;
+let activePersonId = null;
+
+/* ═══════════════════════════════════════════
+   SVG SETUP
+═══════════════════════════════════════════ */
+const svg = d3.select('#map');
+const defs = svg.append('defs');
+
+// Ocean gradient
+const og = defs.append('radialGradient').attr('id','grad-ocean').attr('cx','50%').attr('cy','45%').attr('r','55%');
+og.append('stop').attr('offset','0%').attr('stop-color','#061b35');
+og.append('stop').attr('offset','100%').attr('stop-color','#02080f');
+
+// Glow filters
+function mkFilter(id, std) {
+  const f = defs.append('filter').attr('id',id);
+  f.append('feGaussianBlur').attr('stdDeviation',std).attr('result','b');
+  const m = f.append('feMerge');
+  m.append('feMergeNode').attr('in','b');
+  m.append('feMergeNode').attr('in','SourceGraphic');
+}
+mkFilter('glow',3.5);
+mkFilter('sglow',2);
+
+// All geographic layers go in ONE group so zoom transform applies uniformly
+const gMap = svg.append('g').attr('id','gMap');
+const lSphere = gMap.append('g');
+const lGrat   = gMap.append('g');
+const lLand   = gMap.append('g');
+const lArcs   = gMap.append('g');
+const lDots   = gMap.append('g');
+const lLabels = gMap.append('g');
+
+/* ═══════════════════════════════════════════
+   ZOOM BEHAVIOR
+═══════════════════════════════════════════ */
+const zoom = d3.zoom()
+  .scaleExtent([0.7, 20])
+  .on('zoom', (event) => {
+    currentTransform = event.transform;
+    gMap.attr('transform', currentTransform);
+    // Counter-scale dots and labels so they stay constant size
+    rescaleMarkers();
+  });
+
+svg.call(zoom);
+
+function rescaleMarkers() {
+  const k = currentTransform.k;
+  // Counter-scale dots so they stay constant screen size
+  lDots.selectAll('circle.wdot').attr('r', 7 / k);
+  lDots.selectAll('circle.odot').attr('r', 4 / k);
+  // Labels: anchor is stored as the exact dot map-position (data-bx, data-by).
+  // The group origin sits ON the dot; all visual content grows upward from y=0.
+  // scale(1/k) keeps screen size constant while the translate keeps it glued to the dot.
+  lLabels.selectAll('.lbl-g').attr('transform', function() {
+    const bx = +d3.select(this).attr('data-bx');
+    const by = +d3.select(this).attr('data-by');
+    return `translate(${bx},${by}) scale(${1/k})`;
+  });
+  // Arcs: keep stroke width legible
+  lArcs.selectAll('path').attr('stroke-width', Math.max(0.4, 1.6/k));
+}
+
+// Programmatic zoom to a lon/lat with given scale
+function flyTo(ll, targetScale, durationMs = 900) {
+  if(!proj) return;
+  const xy = proj(ll);
+  if(!xy) return;
+  const wrap = document.getElementById('mapwrap');
+  const cW = wrap.clientWidth, cH = wrap.clientHeight;
+  const tx = cW/2 - xy[0]*targetScale;
+  const ty = cH/2 - xy[1]*targetScale;
+  const t  = d3.zoomIdentity.translate(tx, ty).scale(targetScale);
+  svg.transition().duration(durationMs).ease(d3.easeCubicInOut)
+    .call(zoom.transform, t);
+}
+
+function resetView(dur=700) {
+  svg.transition().duration(dur).ease(d3.easeCubicInOut)
+    .call(zoom.transform, d3.zoomIdentity);
+  hidecrumb();
+}
+
+// Zoom buttons
+document.getElementById('zin').addEventListener('click', () => {
+  svg.transition().duration(350).call(zoom.scaleBy, 1.6);
+});
+document.getElementById('zout').addEventListener('click', () => {
+  svg.transition().duration(350).call(zoom.scaleBy, 0.625);
+});
+document.getElementById('zreset').addEventListener('click', () => resetView());
+
+/* ═══════════════════════════════════════════
+   LOCATION CRUMB
+═══════════════════════════════════════════ */
+function showcrumb(p) {
+  document.getElementById('lcdot').style.background = p.color;
+  document.getElementById('lctxt').textContent = `${p.flag} ${p.to}`;
+  document.getElementById('loccrumb').classList.add('show');
+}
+function hidecrumb() {
+  document.getElementById('loccrumb').classList.remove('show');
+}
+
+/* ═══════════════════════════════════════════
+   MAP BUILD
+═══════════════════════════════════════════ */
+function buildMap() {
+  const wrap = document.getElementById('mapwrap');
+  W = wrap.clientWidth; H = wrap.clientHeight;
+  svg.attr('width',W).attr('height',H);
+  proj = d3.geoNaturalEarth1()
+    .scale(Math.min(W,H)*0.162)
+    .translate([W/2, H/2+10]);
+  pathFn = d3.geoPath().projection(proj);
+
+  lSphere.selectAll('*').remove();
+  lGrat.selectAll('*').remove();
+  lLand.selectAll('*').remove();
+
+  lSphere.append('path').datum({type:'Sphere'}).attr('class','sphere').attr('d',pathFn);
+  lGrat.append('path').datum(d3.geoGraticule()()).attr('class','graticule').attr('d',pathFn);
+  const countries = topojson.feature(worldData, worldData.objects.countries);
+  lLand.selectAll('.country').data(countries.features).join('path')
+    .attr('class','country').attr('d',pathFn);
+}
+
+function reproject() {
+  if(!worldData) return;
+  buildMap();
+  lArcs.selectAll('*').remove();
+  lDots.selectAll('*').remove();
+  lLabels.selectAll('*').remove();
+  defs.selectAll('[id^="cp-"]').remove();
+  born.clear();
+  currentTransform = d3.zoomIdentity;
+  svg.call(zoom.transform, d3.zoomIdentity);
+  renderAll();
+}
+
+/* ═══════════════════════════════════════════
+   PERSON RENDERING
+═══════════════════════════════════════════ */
+function samePlace(p) {
+  return Math.abs(p.fromLL[0]-p.toLL[0])<0.5 && Math.abs(p.fromLL[1]-p.toLL[1])<0.5;
+}
+
+function addPerson(p) {
+  const tXY = proj(p.toLL);
+  const fXY = proj(p.fromLL);
+  if(!tXY||!fXY) return;
+  const noArc = samePlace(p);
+
+  // ── Arc
+  if(!noArc) {
+    const arc = lArcs.append('path')
+      .datum({type:'LineString', coordinates:[p.fromLL, p.toLL]})
+      .attr('d', pathFn)
+      .attr('fill','none')
+      .attr('stroke', p.color)
+      .attr('stroke-width', Math.max(0.5, 1.6/currentTransform.k))
+      .attr('stroke-linecap','round')
+      .attr('opacity', 0)
+      .style('filter','url(#glow)');
+    arc.each(function() {
+      const L = this.getTotalLength ? this.getTotalLength() : 300;
+      d3.select(this)
+        .attr('stroke-dasharray',`${L} ${L}`)
+        .attr('stroke-dashoffset', L)
+        .transition().duration(1400).ease(d3.easeQuadOut)
+        .attr('stroke-dashoffset', 0).attr('opacity', .6);
+    });
+    // origin dot
+    lDots.append('circle').attr('class','odot')
+      .attr('cx', fXY[0]).attr('cy', fXY[1])
+      .attr('r', 4/currentTransform.k)
+      .attr('fill',`${p.color}22`).attr('stroke',p.color).attr('stroke-width',1.5)
+      .attr('opacity',0).style('filter','url(#sglow)')
+      .transition().delay(220).duration(600).attr('opacity',.75);
+  }
+
+  // ── Pulse ring
+  const pr = lDots.append('circle')
+    .attr('cx',tXY[0]).attr('cy',tXY[1])
+    .attr('r',7).attr('fill','none').attr('stroke',p.color).attr('stroke-width',1.5).attr('opacity',0);
+  (function pulse() {
+    pr.attr('r',7/currentTransform.k).attr('opacity',.65)
+      .transition().duration(1800).ease(d3.easeExpOut)
+      .attr('r',20/currentTransform.k).attr('opacity',0).on('end',pulse);
+  })();
+
+  // ── Work dot
+  lDots.append('circle').attr('class','wdot').attr('id','dot-'+p.id)
+    .attr('cx',tXY[0]).attr('cy',tXY[1])
+    .attr('r', 7/currentTransform.k)
+    .attr('fill',p.color).attr('stroke','white').attr('stroke-width',1.5)
+    .attr('opacity',0).style('cursor','pointer').style('filter','url(#glow)')
+    .on('click',(ev)=>{ ev.stopPropagation(); showPanel(p); flyTo(p.toLL, p.zoomLevel); showcrumb(p); })
+    .on('mouseenter',function(){ d3.select(this).transition().duration(130).attr('r',10/currentTransform.k); })
+    .on('mouseleave',function(){ d3.select(this).transition().duration(130).attr('r',7/currentTransform.k); })
+    .transition().delay(180).duration(650).attr('opacity',1);
+
+  // ── Floating photo label
+  // Anchor the group EXACTLY at the dot (tXY). All content grows upward from y=0.
+  // scale(1/k) in rescaleMarkers keeps screen size fixed while translate stays on the dot.
+  const cpId = 'cp-'+p.id;
+  if(defs.select('#'+cpId).empty())
+    defs.append('clipPath').attr('id',cpId)
+      .append('circle').attr('r',14).attr('cx',0).attr('cy',-44); // clip at the photo center
+
+  const g = lLabels.append('g')
+    .attr('class','lbl-g')
+    .attr('id','lbl-'+p.id)
+    .attr('data-bx', tXY[0])   // store anchor as separate attrs — no offset baked in
+    .attr('data-by', tXY[1])
+    .attr('transform',`translate(${tXY[0]},${tXY[1]}) scale(${1/currentTransform.k})`)
+    .attr('opacity',0).style('cursor','pointer')
+    .on('click',()=>{ showPanel(p); flyTo(p.toLL, p.zoomLevel); showcrumb(p); });
+
+  // Thin connector line from dot (y=0) up to circle bottom (y ≈ -30)
+  g.append('line')
+    .attr('x1',0).attr('y1',-2)
+    .attr('x2',0).attr('y2',-30)
+    .attr('stroke',p.color).attr('stroke-width',1).attr('opacity',.5);
+
+  // Circle background centered at y=-44 (44px above dot in screen space)
+  g.append('circle').attr('cx',0).attr('cy',-44).attr('r',16)
+    .attr('fill','#0a1828').attr('stroke',p.color).attr('stroke-width',1.5)
+    .style('filter','url(#sglow)');
+
+  if(p.photo) {
+    g.append('image').attr('href',p.photo)
+      .attr('x',-14).attr('y',-58).attr('width',28).attr('height',28)
+      .attr('clip-path',`url(#${cpId})`)
+      .attr('preserveAspectRatio','xMidYMid slice')
+      .attr('referrerpolicy','no-referrer')
+      .on('error', function(){
+        d3.select(this).remove();
+        g.append('text').attr('text-anchor','middle').attr('y',-40)
+          .attr('fill',p.color).style('font-family','Playfair Display,serif').style('font-size','10px').text(p.mono);
+      });
+  } else {
+    g.append('text').attr('text-anchor','middle').attr('y',-40)
+      .attr('fill',p.color).style('font-family','Playfair Display,serif').style('font-size','10px').text(p.mono);
+  }
+
+  g.transition().delay(360).duration(650).attr('opacity',1);
+}
+
+function renderAll() {
+  PEOPLE.filter(p=>p.year<=curY).forEach(p=>{
+    if(!born.has(p.id)){ born.add(p.id); addPerson(p); }
+  });
+}
+
+/* ═══════════════════════════════════════════
+   INFO PANEL
+═══════════════════════════════════════════ */
+let panelPerson = null;
+
+function showPanel(p) {
+  panelPerson = p;
+  activePersonId = p.id;
+
+  // Year + name (overlaid on banner)
+  document.getElementById('iyr').textContent   = p.year;
+  document.getElementById('iname').textContent = p.name;
+
+  // Journey
+  document.getElementById('ifrom').textContent = `${p.flag} ${p.from}`;
+  document.getElementById('ito').textContent   = p.to;
+
+  // Body text
+  document.getElementById('ims').textContent   = p.ms;
+  document.getElementById('ictx').textContent  = p.ctx;
+  document.getElementById('ibadge').style.display = p.nobel ? 'inline-flex' : 'none';
+
+  // Accent bar colour
+  document.getElementById('iaccent').style.background =
+    `linear-gradient(90deg, ${p.color}, transparent)`;
+
+  // Banner photo — show img if available, else monogram
+  const img  = document.getElementById('iimg');
+  const mono = document.getElementById('imono');
+  const banner = document.getElementById('ipbanner');
+
+  // Clear previous src first so onerror fires fresh for each person
+  img.src = '';
+  img.removeAttribute('crossorigin');
+
+  if (p.photo) {
+    img.style.display  = 'block';
+    mono.style.display = 'none';
+    banner.style.background = '#060f22';
+    img.onerror = () => {
+      img.style.display  = 'none';
+      mono.style.display = 'flex';
+      mono.textContent   = p.mono;
+      mono.style.color   = p.color;
+      banner.style.background = `radial-gradient(ellipse at 50% 50%, ${p.color}14 0%, #060f22 70%)`;
+    };
+    img.onload = () => { banner.style.background = '#060f22'; };
+    img.src = p.photo;
+  } else {
+    img.style.display  = 'none';
+    mono.style.display = 'flex';
+    mono.textContent   = p.mono;
+    mono.style.color   = p.color;
+    banner.style.background = `radial-gradient(ellipse at 50% 50%, ${p.color}14 0%, #060f22 70%)`;
+  }
+
+  // Dot highlight
+  PEOPLE.forEach(q => {
+    const d = document.getElementById('dot-'+q.id);
+    if (d) d.setAttribute('stroke-width', q.id===p.id ? '3' : '1.5');
+  });
+
+  document.getElementById('info').classList.add('open');
+}
+
+function highlightCountries(p) {
+  lLand.selectAll('.country').classed('hi', false);
+}
+
+function closePanel() {
+  document.getElementById('info').classList.remove('open');
+  activePersonId = null;
+  panelPerson = null;
+  PEOPLE.forEach(q=>{ const d=document.getElementById('dot-'+q.id); if(d) d.setAttribute('stroke-width','1.5'); });
+}
+
+document.getElementById('iclose').addEventListener('click', () => { closePanel(); resetView(); });
+document.getElementById('ifly').addEventListener('click', () => {
+  if(panelPerson) { flyTo(panelPerson.toLL, panelPerson.zoomLevel); showcrumb(panelPerson); }
+});
+
+// Click on map background = close panel + reset
+svg.on('click', (event) => {
+  if(event.target.tagName==='path' || event.target===svg.node()) {
+    closePanel();
+  }
+});
+
+/* ═══════════════════════════════════════════
+   TIMELINE
+═══════════════════════════════════════════ */
+let lastActivatedId = null;
+
+function buildTl() {
+  const cont = document.getElementById('tlevents');
+  PEOPLE.forEach(p=>{
+    const pct = ((p.year-YMIN)/(YMAX-YMIN))*100;
+    const ev = document.createElement('div');
+    ev.className='ev'; ev.id='ev-'+p.id;
+    ev.style.left=`${pct}%`; ev.style.color=p.color;
+    const ph = p.photo
+      ? `<img src="${p.photo}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class='evmono' style='color:${p.color};display:none'>${p.mono}</div>`
+      : `<div class='evmono' style='color:${p.color}'>${p.mono}</div>`;
+    ev.innerHTML = `
+      <div class='evphoto' style='border-color:${p.color}'>${ph}</div>
+      <div class='evdot' style='border-color:${p.color};color:${p.color}'></div>
+      <div class='evyr'>${p.year}</div>`;
+    ev.addEventListener('click', ()=>{
+      setYear(p.year);
+      showPanel(p);
+      flyTo(p.toLL, p.zoomLevel);
+      showcrumb(p);
+    });
+    cont.appendChild(ev);
+  });
+}
+
+function setYear(y) {
+  curY = y;
+  document.getElementById('yrdisp').textContent = Math.round(y);
+  document.getElementById('scrub').value = y;
+  document.getElementById('tlfill').style.width = `${((y-YMIN)/(YMAX-YMIN))*100}%`;
+
+  PEOPLE.forEach(p=>{
+    const ev = document.getElementById('ev-'+p.id);
+    if(!ev) return;
+    if(p.year<=y){ ev.classList.add('past'); ev.classList.toggle('on', Math.abs(p.year-y)<3); }
+    else { ev.classList.remove('past','on'); }
+  });
+
+  // When playing, auto-fly to new person on first activation
+  const justActivated = PEOPLE.find(p=> Math.abs(p.year-y)<2 && !born.has(p.id));
+  if(justActivated && playing) {
+    renderAll();
+    setTimeout(()=>{ flyTo(justActivated.toLL, justActivated.zoomLevel, 1100); showcrumb(justActivated); }, 300);
+  } else {
+    renderAll();
+  }
+}
+
+document.getElementById('scrub').addEventListener('input', e=>setYear(+e.target.value));
+
+const pb = document.getElementById('playbtn');
+pb.addEventListener('click', ()=>{
+  playing = !playing;
+  pb.textContent = playing ? '⏸' : '▶';
+  if(playing) {
+    if(curY>=YMAX) { resetView(300); setTimeout(()=>setYear(YMIN),320); }
+    playTimer = setInterval(()=>{
+      if(curY>=YMAX){ playing=false; pb.textContent='▶'; clearInterval(playTimer); return; }
+      setYear(curY+1);
+    }, 55);
+  } else {
+    clearInterval(playTimer);
+  }
+});
+
+/* ═══════════════════════════════════════════
+   RESIZE
+═══════════════════════════════════════════ */
+window.addEventListener('resize', reproject);
+
+/* ═══════════════════════════════════════════
+   BOOT
+═══════════════════════════════════════════ */
+fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json')
+  .then(r=>r.json())
+  .then(w=>{
+    worldData = w;
+    buildMap();
+    buildTl();
+    setYear(YMIN);
+  })
+  .catch(()=>{
+    document.getElementById('mapwrap').innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#5a6b88;font-family:\'DM Mono\',monospace;font-size:12px;text-align:center;padding:20px">Could not load world map — check internet connection</div>';
+  });
+</script>
+</body>
+</html>
